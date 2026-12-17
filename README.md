@@ -4,6 +4,8 @@ Inteligencia operacional sobre la **visibilidad agregada de tiendas** de Rappi y
 (prueba técnica Rappi Makers Tech/AI). Combina un dashboard analítico con **Tracer**, un copiloto
 conversacional (Gemini) que consulta el mismo motor de métricas y puede filtrar el dashboard.
 
+**Demo:** https://rappiprueba.vercel.app/
+
 ## Descripción
 El dataset son 201 exports CSV de SignalFx con **una sola métrica agregada**
 (`synthetic_monitoring_visible_stores`): número de tiendas visibles cada 10 s, del
