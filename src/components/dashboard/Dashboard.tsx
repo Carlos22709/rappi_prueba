@@ -71,10 +71,12 @@ export function Dashboard() {
   }, [query, attempt]);
 
   const data = result?.data;
-  const explore = useCallback((inc: Incident) => {
-    setFilters(incidentWindow(inc));
+  /** Aplica filtros (desde la tabla o el copiloto) y lleva la vista a la serie temporal. */
+  const applyFilters = useCallback((next: Filters) => {
+    setFilters(next);
     document.getElementById("timeline")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
+  const explore = useCallback((inc: Incident) => applyFilters(incidentWindow(inc)), [applyFilters]);
   const selectDay = useCallback((day: string) => setFilters((f) => ({ ...f, from: undefined, to: undefined, days: [day] })), []);
 
   return (
@@ -133,7 +135,7 @@ export function Dashboard() {
             )}
           </main>
           <aside className="xl:sticky xl:top-[84px] xl:h-fit">
-            <CopilotPanel />
+            <CopilotPanel filters={filters} onApplyFilters={applyFilters} />
           </aside>
         </div>
       </div>
