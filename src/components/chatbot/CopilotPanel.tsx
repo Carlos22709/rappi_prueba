@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { ArrowUp, MessageCircle, RotateCcw, Square, X } from "lucide-react";
+import { ArrowUp, RotateCcw, Square, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import TracerMascot from "@/components/mascot/TracerMascot";
@@ -86,11 +86,18 @@ export function CopilotPanel({ filters, onApplyFilters }: Props) {
           open ? "fixed inset-x-2 top-[72px] bottom-2 z-40 flex shadow-2xl" : "hidden",
         )}
       >
-        {/* Encabezado con Tracer y su estado */}
-        <header className="flex items-center gap-3 border-b bg-gradient-to-b from-brand-soft/70 to-transparent px-4 py-3">
-          <TracerMascot state={tracerState} size={empty ? 64 : 56} className="h-auto shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">Tracer</p>
+        {/* Encabezado con Tracer y su estado: protagonista con el chat vacío, compacto al conversar */}
+        <header
+          className={cn(
+            "relative flex border-b bg-gradient-to-b from-brand-soft/80 to-transparent px-4",
+            empty ? "flex-col items-center pt-5 pb-4 text-center" : "items-center gap-3 py-2",
+          )}
+        >
+          <motion.div layout transition={{ type: "spring", stiffness: 260, damping: 26 }} className="shrink-0">
+            <TracerMascot state={tracerState} size={empty ? 140 : 88} className="h-auto" />
+          </motion.div>
+          <motion.div layout="position" className={cn("min-w-0", empty ? "mt-1" : "flex-1")}>
+            <p className={cn("font-semibold", empty ? "text-base" : "text-sm")}>Tracer</p>
             <AnimatePresence mode="wait" initial={false}>
               <motion.p
                 key={tracerState}
@@ -103,15 +110,17 @@ export function CopilotPanel({ filters, onApplyFilters }: Props) {
                 {TRACER_STATUS_TEXT[tracerState]}
               </motion.p>
             </AnimatePresence>
-          </div>
-          {!empty && (
-            <Button size="icon-sm" variant="ghost" aria-label="Nueva conversación" title="Nueva conversación" onClick={() => { stop(); setMessages([]); }}>
-              <RotateCcw />
+          </motion.div>
+          <div className={cn("flex gap-1", empty && "absolute top-2 right-2")}>
+            {!empty && (
+              <Button size="icon-sm" variant="ghost" aria-label="Nueva conversación" title="Nueva conversación" onClick={() => { stop(); setMessages([]); }}>
+                <RotateCcw />
+              </Button>
+            )}
+            <Button size="icon-sm" variant="ghost" className="xl:hidden" aria-label="Cerrar copiloto" onClick={() => setOpen(false)}>
+              <X />
             </Button>
-          )}
-          <Button size="icon-sm" variant="ghost" className="xl:hidden" aria-label="Cerrar copiloto" onClick={() => setOpen(false)}>
-            <X />
-          </Button>
+          </div>
         </header>
 
         {/* Conversación */}
@@ -119,8 +128,7 @@ export function CopilotPanel({ filters, onApplyFilters }: Props) {
           {empty ? (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Pregúntame por la visibilidad de tiendas, las anomalías o la calidad de los datos. Respondo con el mismo motor
-                del dashboard y puedo cambiar sus filtros.
+                Pregúntame por la visibilidad de tiendas, las anomalías o la calidad de los datos.
               </p>
               <div className="flex flex-col gap-2">
                 {SUGGESTIONS.map((s) => (
@@ -190,12 +198,12 @@ export function CopilotPanel({ filters, onApplyFilters }: Props) {
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "fixed right-4 bottom-4 z-30 flex items-center gap-2 rounded-full bg-brand py-2 pr-4 pl-2 text-sm font-medium text-white shadow-[0_10px_30px_-8px_rgba(121,85,217,.8)] xl:hidden",
+          "fixed right-4 bottom-4 z-30 flex items-center gap-2 rounded-full bg-brand py-1.5 pr-5 pl-1.5 text-sm font-medium text-white shadow-[0_10px_30px_-8px_rgba(121,85,217,.8)] xl:hidden",
           open && "hidden",
         )}
       >
-        <span className="grid size-8 place-items-center rounded-full bg-white/20">
-          <MessageCircle className="size-4" aria-hidden />
+        <span className="grid size-12 place-items-center rounded-full bg-white" aria-hidden>
+          <TracerMascot state={tracerState} size={44} className="h-auto" />
         </span>
         Pregúntale a Tracer
       </button>
