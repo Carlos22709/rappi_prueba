@@ -19,18 +19,24 @@ const DateTimeString = z
 
 const DayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Usa el formato YYYY-MM-DD");
 
+// Las descripciones también las lee el copiloto (esquema de sus herramientas).
 export const FiltersSchema = z.object({
-  /** Desde (inclusive). Sin zona = hora Colombia. */
-  from: DateTimeString.optional(),
-  /** Hasta (exclusivo). Si es solo fecha, incluye ese día completo. */
-  to: DateTimeString.optional(),
-  /** Días operativos concretos. */
-  days: z.array(DayString).optional(),
-  /** Franja horaria local [hourFrom, hourTo). Si hourFrom > hourTo cruza medianoche. */
-  hourFrom: z.number().int().min(0).max(23).optional(),
-  hourTo: z.number().int().min(1).max(24).optional(),
-  /** Días de la semana: 0 = domingo … 6 = sábado. */
-  weekdays: z.array(z.number().int().min(0).max(6)).optional(),
+  from: DateTimeString.optional().describe(
+    "Desde (inclusive), hora Colombia: 'YYYY-MM-DD' o 'YYYY-MM-DD HH:mm'.",
+  ),
+  to: DateTimeString.optional().describe(
+    "Hasta (exclusivo), hora Colombia. Si es solo fecha 'YYYY-MM-DD', incluye ese día completo.",
+  ),
+  days: z.array(DayString).optional().describe(
+    "Días operativos concretos 'YYYY-MM-DD' (un día operativo va de 04:00 a 03:59).",
+  ),
+  hourFrom: z.number().int().min(0).max(23).optional().describe(
+    "Hora local inicial de la franja (0–23). Si hourFrom > hourTo la franja cruza medianoche.",
+  ),
+  hourTo: z.number().int().min(1).max(24).optional().describe("Hora local final, exclusiva (1–24)."),
+  weekdays: z.array(z.number().int().min(0).max(6)).optional().describe(
+    "Días de la semana: 0 = domingo, 1 = lunes … 6 = sábado.",
+  ),
 });
 
 export type Filters = z.infer<typeof FiltersSchema>;
