@@ -159,4 +159,6 @@ export interface DataQuality extends IngestionReport {
   overnightGaps: number;
   missingGaps: Gap[];
   missingMs: number;
+  /** Muestras observadas con valor 0 (dato real, distinto de un hueco sin datos). */
+  zeroSamples: number;
 }

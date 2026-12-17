@@ -168,11 +168,20 @@ export function buildDataset(files: { name: string; text: string }[]): Dataset {
   };
 }
 
-export async function readDatasetFromDisk(dir = DATA_DIR): Promise<Dataset> {
-  const names = (await readdir(dir)).filter((n) => n.toLowerCase().endsWith(".csv")).sort();
-  if (names.length === 0) throw new Error(`No se encontraron archivos CSV en ${dir}`);
+/**
+ * Las rutas se escriben de forma estática (process.cwd() + "data/raw") para
+ * que el bundler solo incluya esa carpeta en el despliegue.
+ */
+export async function readDatasetFromDisk(): Promise<Dataset> {
+  const names = (await readdir(path.join(process.cwd(), "data", "raw")))
+    .filter((n) => n.toLowerCase().endsWith(".csv"))
+    .sort();
+  if (names.length === 0) throw new Error(`No se encontraron archivos CSV en ${DATA_DIR}`);
   const files = await Promise.all(
-    names.map(async (name) => ({ name, text: await readFile(path.join(dir, name), "utf8") })),
+    names.map(async (name) => ({
+      name,
+      text: await readFile(path.join(process.cwd(), "data", "raw", name), "utf8"),
+    })),
   );
   return buildDataset(files);
 }

@@ -360,6 +360,7 @@ export function dataQuality(dataset: Dataset): DataQuality {
     overnightGaps: dataset.gaps.length - missingGaps.length,
     missingGaps,
     missingMs: missingGaps.reduce((n, g) => n + g.durationMs, 0),
+    zeroSamples: dataset.samples.filter((s) => s.value === 0).length,
   };
 }
 

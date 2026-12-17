@@ -52,6 +52,15 @@ export function weekdayOf(day: string): number {
   return new Date(`${day}T00:00:00Z`).getUTCDay();
 }
 
+/**
+ * Desplaza un instante para que, leído como UTC, muestre la hora de Colombia.
+ * Se usa con gráficas configuradas en UTC para que el eje no dependa del
+ * huso horario del navegador.
+ */
+export function toColombiaWallClock(t: number): number {
+  return t + OFFSET_MS;
+}
+
 /** "2026-02-10 15:24:10" en hora Colombia. */
 export function formatLocal(t: number): string {
   return new Date(t + OFFSET_MS).toISOString().slice(0, 19).replace("T", " ");
