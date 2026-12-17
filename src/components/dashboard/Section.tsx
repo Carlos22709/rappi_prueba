@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 interface SectionProps {
   title: string;
-  description?: string;
+  description?: ReactNode;
   icon: LucideIcon;
   action?: ReactNode;
   className?: string;

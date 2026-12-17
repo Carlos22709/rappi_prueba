@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertCircle, CalendarDays, Clock3, Grid3x3, LineChart, Loader2, RefreshCw, ScanSearch, SearchX } from "lucide-react";
+import Image from "next/image";
+import { AlertCircle, CalendarDays, Clock3, Grid3x3, LineChart, Loader2, RefreshCw, SearchX } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Incident } from "@/types/availability";
@@ -19,6 +20,7 @@ import { DataQualityCard } from "./DataQualityCard";
 import { FiltersBar } from "./FiltersBar";
 import { IncidentsPanel } from "./IncidentsPanel";
 import { KpiCards } from "./KpiCards";
+import { Swatch } from "./Swatch";
 import { Section } from "./Section";
 
 type Result = { query: string; data?: Overview; error?: string };
@@ -105,7 +107,14 @@ export function Dashboard() {
                 <div id="timeline" className="scroll-mt-24">
                   <Section
                     title="Evolución temporal"
-                    description={`Tiendas visibles · promedio por bloque de ${formatDuration(data.series.bucketMs)}. Rojo: anomalía estimada · ámbar: descenso sostenido · gris: sin datos.`}
+                    description={
+                      <>
+                        Tiendas visibles · promedio por bloque de {formatDuration(data.series.bucketMs)}.{" "}
+                        <span className="whitespace-nowrap"><Swatch color="danger" />anomalía estimada</span> ·{" "}
+                        <span className="whitespace-nowrap"><Swatch color="warning" />descenso sostenido</span> ·{" "}
+                        <span className="whitespace-nowrap"><Swatch color="muted" />sin datos</span>
+                      </>
+                    }
                     icon={LineChart}
                   >
                     <TimeSeriesChart
@@ -117,7 +126,12 @@ export function Dashboard() {
                   </Section>
                 </div>
                 <div className="grid gap-4 lg:grid-cols-2">
-                  <Section title="Perfil por hora" description="Promedio por hora local. En rojo, franjas donde inició una anomalía." icon={Clock3}>
+                  <Section title="Perfil por hora" description={
+                      <>
+                        Promedio por hora local. <Swatch color="danger" variant="solid" />
+                        Franjas donde inició una anomalía.
+                      </>
+                    } icon={Clock3}>
                     <HourlyProfileChart hourly={data.hourly} />
                   </Section>
                   <Section title="Comparación por día" description="Promedio (barras) y pico (línea) por día operativo. Discontinuo: día parcial." icon={CalendarDays}>
@@ -147,13 +161,9 @@ function Header({ loading }: { loading: boolean }) {
   return (
     <header className="sticky top-0 z-20 border-b bg-white/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-4 sm:px-6">
-        <span className="grid size-9 place-items-center rounded-xl bg-brand text-white shadow-[0_6px_16px_-6px_rgba(121,85,217,.7)]">
-          <ScanSearch className="size-5" aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-lg leading-none font-semibold tracking-tight">TraceAsk</h1>
-          <p className="mt-1 truncate text-xs text-muted-foreground">Visibilidad agregada de tiendas y anomalías operacionales</p>
-        </div>
+        <h1 className="shrink-0">
+          <Image src="/traceask-logo.png" alt="TraceAsk" width={755} height={180} preload className="h-9 w-auto sm:h-10" />
+        </h1>
         <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
           <AnimatePresence>
             {loading && (

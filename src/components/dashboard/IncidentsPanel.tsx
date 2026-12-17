@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatDuration, formatInt, formatPct } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Swatch } from "./Swatch";
 import { Section } from "./Section";
 
 interface Props {
@@ -83,8 +84,10 @@ export function IncidentsPanel({ incidents, featuredId, onExplore }: Props) {
       {sustained > 0 && (
         <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          {sustained} descenso(s) sostenido(s) en el rango: caídas sin recuperación antes de un hueco, del fin de los datos
-          o de 2 h. Se muestran en ámbar en la serie temporal y no se cuentan como anomalías.
+          <span>
+            {sustained} descenso(s) sostenido(s) en el rango: caídas sin recuperación antes de un hueco, del fin de los datos
+            o de 2 h. Se muestran en <Swatch color="warning" />ámbar en la serie temporal y no se cuentan como anomalías.
+          </span>
         </p>
       )}
     </Section>
