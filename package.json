@@ -13,11 +13,19 @@
   "dependencies": {
     "@ai-sdk/google": "^4.0.143",
     "@ai-sdk/react": "^4.0.206",
+    "@base-ui/react": "^1.9.0",
     "ai": "^7.1.10",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "echarts": "^6.1.0",
+    "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
     "next": "16.5.3",
     "papaparse": "^5.7.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "shadcn": "^4.24.1",
+    "tw-animate-css": "^1.5.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
