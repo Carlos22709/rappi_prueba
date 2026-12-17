@@ -34,6 +34,7 @@ export async function POST(request: Request) {
   const dataset = await loadDataset();
   const tools = createCopilotTools(dataset);
 
+  const timeout = AbortSignal.timeout(MODEL_TIMEOUT_MS);
   const result = streamText({
     model: getChatModel(),
     system: buildSystemPrompt(dataset, currentFilters.success ? currentFilters.data : {}),
@@ -42,22 +43,37 @@ export async function POST(request: Request) {
     stopWhen: isStepCount(6),
     temperature: 0.2,
     // Se cancela si el usuario detiene la respuesta o si el modelo no termina a tiempo.
-    abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)]),
+    abortSignal: AbortSignal.any([request.signal, timeout]),
   });
 
+  const stream = toUIMessageStream({
+    stream: result.stream,
+    tools,
+    onError: (error) => {
+      console.error("[api/chat]", error);
+      const text = String((error as Error)?.message ?? error);
+      if (/quota|rate.?limit|429/i.test(text)) {
+        return "Se alcanzó el límite de uso de Gemini (plan gratuito: pocas solicitudes por minuto). Espera un minuto e intenta de nuevo.";
+      }
+      if (/abort|timeout/i.test(text)) return "La consulta tardó demasiado y se canceló. Intenta de nuevo.";
+      return "Tracer no pudo completar la consulta. Intenta de nuevo en unos segundos.";
+    },
+  });
+
+  // Un corte por tiempo llega como "abort" y el chat quedaría vacío sin aviso:
+  // se convierte en error visible. La cancelación del usuario se deja como abort.
   return createUIMessageStreamResponse({
-    stream: toUIMessageStream({
-      stream: result.stream,
-      tools,
-      onError: (error) => {
-        console.error("[api/chat]", error);
-        const text = String((error as Error)?.message ?? error);
-        if (/quota|rate.?limit|429/i.test(text)) {
-          return "Se alcanzó el límite de uso de Gemini (plan gratuito: pocas solicitudes por minuto). Espera un minuto e intenta de nuevo.";
-        }
-        if (/abort|timeout/i.test(text)) return "La consulta tardó demasiado y se canceló. Intenta de nuevo.";
-        return "Tracer no pudo completar la consulta. Intenta de nuevo en unos segundos.";
-      },
-    }),
+    stream: stream.pipeThrough(
+      new TransformStream({
+        transform(chunk, controller) {
+          if (chunk.type === "abort" && timeout.aborted && !request.signal.aborted) {
+            console.error("[api/chat] tiempo de espera agotado");
+            controller.enqueue({ type: "error", errorText: "La consulta tardó demasiado y se canceló. Intenta de nuevo." });
+            return;
+          }
+          controller.enqueue(chunk);
+        },
+      }),
+    ),
   });
 }
