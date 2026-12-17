@@ -7,7 +7,8 @@ TraceAsk es un monolito modular en Next.js con tres capas.
 | Datos | `data/raw/*.csv` → `src/lib/data.ts` | Fase 1 |
 | Lógica | `src/lib/{time,filters,analytics}.ts` | Fase 1 |
 | API | `src/app/api/analytics/route.ts` | Fase 2 |
-| Presentación | `src/components/{dashboard,charts,mascot,chatbot}` | Fase 2 (copiloto pendiente) |
+| IA | `src/lib/ai.ts` + `src/app/api/chat/route.ts` | Fase 3 |
+| Presentación | `src/components/{dashboard,charts,mascot,chatbot}` | Fases 2–3 |
 
 ```
 data/raw/*.csv ──► data.ts (parseo + Zod + dedupe + caché, solo servidor)
@@ -20,7 +21,8 @@ data/raw/*.csv ──► data.ts (parseo + Zod + dedupe + caché, solo servidor)
                        │ JSON (~80–90 KB)
                        ▼
      Dashboard (cliente): KPIs · 4 gráficos ECharts · anomalías · calidad
-                       └── panel lateral reservado al copiloto (Tracer, idle)
+                       ▲ filtros (updateDashboardFilters)
+     Copiloto Tracer ──► POST /api/chat ──► Gemini (streamText + tools) ──► mismas funciones del motor
 ```
 
 ## Módulos
@@ -34,7 +36,9 @@ data/raw/*.csv ──► data.ts (parseo + Zod + dedupe + caché, solo servidor)
 - `components/dashboard/*`: `Dashboard` (estado de filtros, fetch, carga/vacío/error), `FiltersBar`, `KpiCards`, `IncidentsPanel`, `DataQualityCard`, `Section`.
 - `components/charts/*`: `EChart` (wrapper con registro modular) + serie temporal, perfil horario, mapa de calor, comparación diaria.
 - `components/mascot/TracerMascot.tsx`: personaje original aportado por el equipo, usado sin cambios.
-- `components/chatbot/CopilotPanel.tsx`: espacio reservado; muestra a Tracer en `idle`, sin IA.
+- `lib/ai.ts`: modelo (Gemini con respaldo por cuota), prompt de sistema y 5 herramientas: `getSummary`, `listIncidents`, `getHourlyProfile`, `getDataQuality` (consultan `buildOverview`/`dataQuality`) y `updateDashboardFilters` (valida con `FiltersSchema`; el cliente la aplica).
+- `app/api/chat/route.ts`: `streamText` con hasta 6 pasos, streaming UI, timeout de 50 s y errores legibles (cuota, timeout).
+- `components/chatbot/*`: `CopilotPanel` (`useChat`, sugerencias, aplicar filtros, panel lateral en escritorio y flotante en móvil), `ChatMessage` (texto + chips de herramientas), `tracer-state.ts` (estado de Tracer derivado de la conversación).
 
 ## Decisiones técnicas
 
@@ -53,6 +57,12 @@ data/raw/*.csv ──► data.ts (parseo + Zod + dedupe + caché, solo servidor)
 | ECharts con importación modular (`echarts/core`) | Solo line, bar, heatmap y componentes usados |
 | `MotionConfig reducedMotion="user"` | Respeta `prefers-reduced-motion` en todo el dashboard y la mascota |
 | shadcn/ui (estilo `base-nova`) solo con button, card, badge, skeleton | Componentes base; el resto es Tailwind directo |
+| Herramientas devuelven horas ya formateadas en hora Colombia | El modelo no convierte zonas ni maneja epoch |
+| `updateDashboardFilters` como herramienta de servidor cuyo resultado aplica el cliente | Validación con Zod en servidor; el cliente aplica cada toolCallId una sola vez |
+| Filtros actuales enviados en cada mensaje (`sendMessage(…, { body })`) | El modelo responde sobre lo que el usuario está viendo |
+| Estado de Tracer derivado (no simulado) | thinking al consultar, speaking al escribir, success al aplicar filtros, alert si hay anomalías, error, listening al teclear |
+| Modelo `gemini-3-flash-preview` + respaldo `gemini-3.1-flash-lite` ante 429 | Elegidos con pruebas reales de tool calling; el plan gratuito agota cuota rápido |
+| Markdown mínimo propio en el chat | Negritas y listas sin añadir dependencias |
 | Sin paquete `server-only` | Rompería las pruebas; `node:fs` ya impide usar `data.ts` en cliente |
 
 ## Despliegue
@@ -63,6 +73,7 @@ data/raw/*.csv ──► data.ts (parseo + Zod + dedupe + caché, solo servidor)
 ## Verificación
 `npm test` · `npm run lint` · `npm run build` · `npx tsc --noEmit` (después del build).
 
-Último resultado (Fase 2): 31/31 pruebas, typecheck, lint y build sin errores ni advertencias.
+Último resultado (Fase 3): 40/40 pruebas, typecheck, lint y build sin errores ni advertencias.
 Verificación visual con Chrome headless (CDP, sin dependencias): escritorio 1440 px y móvil 390 px,
 caso 10-feb, filtros día/franja, estado vacío, animación idle y movimiento reducido; sin errores de consola.
+Fase 3: preguntas reales contra Gemini y E2E del chat en navegador (sugerencia → herramientas → filtros aplicados → estados de Tracer).

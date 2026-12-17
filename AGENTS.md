@@ -20,6 +20,8 @@ Plataforma de inteligencia operacional sobre la disponibilidad de tiendas de Rap
   perdidas ni causas: las anomalías son estimaciones heurísticas, no fallas confirmadas.
 - Identidad: primario #7955D9, acento #A998EC, fondo #F7F7FA, texto #202032; Geist; Lucide.
 - Mascota: `src/components/mascot/TracerMascot.tsx` es la única; no duplicarla.
+- Copiloto: el modelo nunca calcula cifras; toda métrica sale de herramientas en `src/lib/ai.ts`
+  que llaman al motor. Cuidar la cuota de Gemini al probar (plan gratuito muy limitado).
 - No inventar datos, métricas, decisiones ni resultados de pruebas.
 - No exponer claves: `.env.local` está en `.gitignore`.
 - Trabajar por fases; no adelantar funcionalidades de fases posteriores.

@@ -12,7 +12,8 @@ npm run lint
 npm run build
 ```
 
-Variables: `GOOGLE_GENERATIVE_AI_API_KEY` en `.env.local` (para el copiloto, fase posterior).
+Variables (`.env.local` y Vercel): `GOOGLE_GENERATIVE_AI_API_KEY` (obligatoria); `GEMINI_MODEL` y
+`GEMINI_FALLBACK_MODEL` opcionales (por defecto `gemini-3-flash-preview` y `gemini-3.1-flash-lite`).
 
 ## Qué incluye
 - KPIs: visibilidad promedio (ponderada por tiempo), pico, anomalías detectadas y pérdida estimada en tienda·hora.
@@ -20,7 +21,9 @@ Variables: `GOOGLE_GENERATIVE_AI_API_KEY` en `.env.local` (para el copiloto, fas
 - Filtros por rango de fechas, franja horaria y día de la semana; clic en día para explorarlo.
 - Tabla de anomalías con acceso directo al intervalo (caso destacado: 10-feb 15:25).
 - Calidad de datos: huecos vs. ceros, pausas nocturnas y días parciales. Todo en hora Colombia.
-- `GET /api/analytics`: el mismo motor que usará el copiloto.
+- **Copiloto Tracer** (Gemini + tool calling, streaming): responde con el mismo motor del dashboard,
+  cambia sus filtros y anima a Tracer según el estado real de la conversación.
+- `GET /api/analytics` y `POST /api/chat`: ambos sobre el mismo motor analítico.
 
 ## Documentación
 - [Dataset, supuestos y limitaciones](data/README.md)

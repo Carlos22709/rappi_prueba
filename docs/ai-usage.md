@@ -21,11 +21,33 @@ Asistente: Claude Code (modelo Claude Opus 5.5), guiado por fases con aprobació
   celdas y la serie marcaba huecos fuera de la franja filtrada. El build señaló una ruta de
   lectura dinámica que habría desplegado todo el proyecto; se cambió a ruta estática.
 
+**Fase 3 – Copiloto con Gemini**
+- Implementó la ruta de chat, las herramientas sobre el motor y la UI del copiloto.
+- Revisó la documentación local de AI SDK v7 (cambió la API respecto a versiones previas).
+- Probó modelos reales: `gemini-2.5-flash` ya no está disponible para claves nuevas;
+  `gemini-3.5-flash`, `gemini-3.8-flash` y `gemini-flash-latest` no respondían en 50 s;
+  `gemini-3-flash-preview` y `gemini-3.1-flash-lite` sí (2,6 s y 5,9 s en tool calling).
+- Las pruebas agotaron la cuota gratuita (5 solicitudes/min y 20/día para gemini-3-flash);
+  de ahí el respaldo automático y el mensaje de error específico.
+
 **Harness**
 - `AGENTS.md`, `CLAUDE.md` y `docs/` definen restricciones y flujo para el asistente.
 
 ## En el producto
-- Gemini vía Vercel AI SDK (`@ai-sdk/google`): dependencia instalada, **aún no integrada**.
-- Clave esperada en `GOOGLE_GENERATIVE_AI_API_KEY` (`.env.local`, fuera de git).
-- Diseño previsto: el copiloto llamará a las funciones de `src/lib/analytics.ts` usando
-  `FiltersSchema` como entrada, sin calcular métricas por su cuenta.
+- Copiloto Tracer: Gemini vía Vercel AI SDK v7 (`@ai-sdk/google`), streaming y tool calling.
+- El modelo no calcula métricas: cada cifra sale de herramientas que llaman a `src/lib/analytics.ts`.
+- Puede cambiar los filtros del dashboard (`updateDashboardFilters`, validado con `FiltersSchema`).
+- Reglas del prompt: español, no inventar cifras, no afirmar datos por tienda/ventas/causas,
+  anomalías = estimaciones heurísticas, descensos sostenidos sin causa atribuida.
+- Variables: `GOOGLE_GENERATIVE_AI_API_KEY` (obligatoria), `GEMINI_MODEL` y `GEMINI_FALLBACK_MODEL` (opcionales).
+
+### Preguntas verificadas (respuestas reales)
+| Pregunta | Herramientas | Resultado |
+|---|---|---|
+| ¿Cuál fue la mayor anomalía? Muéstramela | listIncidents → updateDashboardFilters | 10-feb 15:25, −71,4 %, 76 min, 4.169.799 tienda·h; dashboard filtrado |
+| ¿Qué franja tiene más/menos visibilidad? | getHourlyProfile | Máx. 17:00 (5.247.763), mín. 06:00 (13.241) |
+| Compara lunes 9 y martes 10 | getSummary ×2 | Cifras por día coinciden con el dashboard |
+| ¿Qué tan completos están los datos? | getDataQuality | 7 huecos, 10 pausas, 1.987 duplicados, 6 ceros, 11-feb parcial |
+| ¿Cuántas ventas se perdieron y por qué? | getSummary, listIncidents | Declara que no hay datos de ventas ni causas |
+| Fines de semana de 12 a 18 h | updateDashboardFilters, getSummary | Filtros {weekdays:[0,6], 12–18} aplicados |
+| ¿Qué pasa a medianoche? ¿Son cierres? | getHourlyProfile, getDataQuality | Describe el descenso y la pausa; no confirma causa |
