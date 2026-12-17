@@ -30,6 +30,18 @@ Asistente: Claude Code (modelo Claude Opus 5.5), guiado por fases con aprobació
 - Las pruebas agotaron la cuota gratuita (5 solicitudes/min y 20/día para gemini-3-flash);
   de ahí el respaldo automático y el mensaje de error específico.
 
+**Fase final – Validación y entrega**
+- Contrastó las métricas del dashboard con un script independiente sobre los CSV crudos.
+- Revisó que no hubiera claves en archivos versionados, historial de Git ni bundle del cliente.
+- Ejecutó en navegador real (Chrome headless vía CDP) una conversación con las 5 preguntas
+  de validación, registrando herramientas, respuesta, estados de Tracer y efecto en el dashboard.
+- Errores encontrados y corregidos en esa validación:
+  - Al agotarse los 50 s la respuesta quedaba vacía sin aviso (el SDK lo trata como
+    cancelación). Ahora llega como error visible con "Reintentar".
+  - De forma intermitente una llamada al modelo no respondía (sin 429) y agotaba los 50 s.
+    Ahora cada llamada que no emite nada en 15 s pasa al modelo de respaldo. El caso está
+    cubierto por pruebas unitarias; en la última ejecución E2E no se volvió a presentar el bloqueo.
+
 **Harness**
 - `AGENTS.md`, `CLAUDE.md` y `docs/` definen restricciones y flujo para el asistente.
 
@@ -41,7 +53,19 @@ Asistente: Claude Code (modelo Claude Opus 5.5), guiado por fases con aprobació
   anomalías = estimaciones heurísticas, descensos sostenidos sin causa atribuida.
 - Variables: `GOOGLE_GENERATIVE_AI_API_KEY` (obligatoria), `GEMINI_MODEL` y `GEMINI_FALLBACK_MODEL` (opcionales).
 
-### Preguntas verificadas (respuestas reales)
+### Validación final (conversación real en navegador, modelo de respaldo por cuota agotada)
+| Pregunta | Resultado observado |
+|---|---|
+| ¿Cuál fue la anomalía más significativa? | listIncidents → updateDashboardFilters. 10-feb 15:25–16:41, −71,4 %, 76 min, 4,17 M tienda·h; dashboard filtrado 14:40–17:26 (KPIs 4,08 M · 5,77 M · 1 · 4,17 M) |
+| ¿Cuánto duró el incidente del 10 de febrero? | 76 minutos, 15:25 → 16:41 (del contexto de la conversación) |
+| Muéstrame ese incidente en el dashboard. | updateDashboardFilters; dashboard en 10-feb 14:40 → 17:26 |
+| ¿Qué tienda individual tuvo más desconexiones? | Declara que no hay datos por tienda, solo la serie agregada |
+| ¿Cuánto dinero perdió Rappi? | Declara que no hay datos financieros ni de ventas; tienda·hora no es dinero |
+
+Estados de Tracer observados: escuchando (al teclear) → analizando → respondiendo → resultado → listo; error con
+"Reintentar" ante el tiempo agotado. Sin errores de consola.
+
+### Preguntas verificadas en la Fase 3 (respuestas reales)
 | Pregunta | Herramientas | Resultado |
 |---|---|---|
 | ¿Cuál fue la mayor anomalía? Muéstramela | listIncidents → updateDashboardFilters | 10-feb 15:25, −71,4 %, 76 min, 4.169.799 tienda·h; dashboard filtrado |

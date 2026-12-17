@@ -36,8 +36,8 @@ data/raw/*.csv ──► data.ts (parseo + Zod + dedupe + caché, solo servidor)
 - `components/dashboard/*`: `Dashboard` (estado de filtros, fetch, carga/vacío/error), `FiltersBar`, `KpiCards`, `IncidentsPanel`, `DataQualityCard`, `Section`.
 - `components/charts/*`: `EChart` (wrapper con registro modular) + serie temporal, perfil horario, mapa de calor, comparación diaria.
 - `components/mascot/TracerMascot.tsx`: personaje original aportado por el equipo, usado sin cambios.
-- `lib/ai.ts`: modelo (Gemini con respaldo por cuota), prompt de sistema y 5 herramientas: `getSummary`, `listIncidents`, `getHourlyProfile`, `getDataQuality` (consultan `buildOverview`/`dataQuality`) y `updateDashboardFilters` (valida con `FiltersSchema`; el cliente la aplica).
-- `app/api/chat/route.ts`: `streamText` con hasta 6 pasos, streaming UI, timeout de 50 s y errores legibles (cuota, timeout).
+- `lib/ai.ts`: modelo (Gemini con respaldo si hay 429 o no responde en 15 s), prompt de sistema y 5 herramientas: `getSummary`, `listIncidents`, `getHourlyProfile`, `getDataQuality` (consultan `buildOverview`/`dataQuality`) y `updateDashboardFilters` (valida con `FiltersSchema`; el cliente la aplica).
+- `app/api/chat/route.ts`: `streamText` con hasta 6 pasos, streaming UI, límite de 50 s y errores legibles (cuota, timeout; el corte por tiempo se envía como error, no como cancelación silenciosa).
 - `components/chatbot/*`: `CopilotPanel` (`useChat`, sugerencias, aplicar filtros, panel lateral en escritorio y flotante en móvil), `ChatMessage` (texto + chips de herramientas), `tracer-state.ts` (estado de Tracer derivado de la conversación).
 
 ## Decisiones técnicas
@@ -61,7 +61,7 @@ data/raw/*.csv ──► data.ts (parseo + Zod + dedupe + caché, solo servidor)
 | `updateDashboardFilters` como herramienta de servidor cuyo resultado aplica el cliente | Validación con Zod en servidor; el cliente aplica cada toolCallId una sola vez |
 | Filtros actuales enviados en cada mensaje (`sendMessage(…, { body })`) | El modelo responde sobre lo que el usuario está viendo |
 | Estado de Tracer derivado (no simulado) | thinking al consultar, speaking al escribir, success al aplicar filtros, alert si hay anomalías, error, listening al teclear |
-| Modelo `gemini-3-flash-preview` + respaldo `gemini-3.1-flash-lite` ante 429 | Elegidos con pruebas reales de tool calling; el plan gratuito agota cuota rápido |
+| Modelo `gemini-3-flash-preview` + respaldo `gemini-3.1-flash-lite` ante 429 o 15 s sin respuesta (un reintento más con el respaldo) | Elegidos con pruebas reales de tool calling; el plan gratuito agota cuota rápido y en pruebas hubo llamadas que no respondían |
 | Markdown mínimo propio en el chat | Negritas y listas sin añadir dependencias |
 | Sin paquete `server-only` | Rompería las pruebas; `node:fs` ya impide usar `data.ts` en cliente |
 
@@ -77,3 +77,8 @@ data/raw/*.csv ──► data.ts (parseo + Zod + dedupe + caché, solo servidor)
 Verificación visual con Chrome headless (CDP, sin dependencias): escritorio 1440 px y móvil 390 px,
 caso 10-feb, filtros día/franja, estado vacío, animación idle y movimiento reducido; sin errores de consola.
 Fase 3: preguntas reales contra Gemini y E2E del chat en navegador (sugerencia → herramientas → filtros aplicados → estados de Tracer).
+
+Fase final: 45/45 pruebas, lint, build y typecheck sin errores. Métricas del dashboard contrastadas
+con un cálculo independiente sobre los CSV crudos (promedio, pico, ceros, huecos, picos diarios,
+filtro lunes 12–18 h y ausencia de puntos inventados en el hueco del 08-feb): todas coinciden.
+E2E en navegador con las 5 preguntas de validación (ver `docs/ai-usage.md`).
