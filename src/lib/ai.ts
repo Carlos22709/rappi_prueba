@@ -25,36 +25,110 @@ export const isQuotaError = (error: unknown) =>
   (error as { statusCode?: number })?.statusCode === 429 ||
   /quota|rate.?limit|resource.?exhausted/i.test(String((error as Error)?.message ?? error));
 
+/** Si un modelo no emite nada útil en este tiempo, se cancela y se reintenta con el respaldo. */
+export const FIRST_CHUNK_TIMEOUT_MS = 15_000;
+
 /**
- * Modelo del copiloto. Si el principal responde 429 (cuota agotada, frecuente
- * en el plan gratuito), la misma llamada se repite con el modelo de respaldo.
+ * Espera la respuesta de un modelo y su primer fragmento útil (distinto de
+ * `stream-start`), todo dentro de `timeoutMs`. Devuelve el resultado con el
+ * stream intacto (lo ya leído se reinyecta), o null si no llegó a tiempo o el
+ * primer fragmento es un error de cuota. Los errores lanzados se propagan.
+ */
+export async function awaitFirstChunk<C extends { type: string; error?: unknown }, R extends { stream: ReadableStream<C> }>(
+  pending: PromiseLike<R>,
+  timeoutMs: number,
+): Promise<R | null> {
+  const deadline = Date.now() + timeoutMs;
+  const race = async <T>(promise: PromiseLike<T>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<"timeout">((resolve) => (timer = setTimeout(() => resolve("timeout"), Math.max(0, deadline - Date.now()))));
+    try {
+      return await Promise.race([promise, expired]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const result = await race(pending);
+  if (result === "timeout") {
+    // Si la llamada responde tarde, se descarta.
+    Promise.resolve(pending).then((late) => late.stream.cancel().catch(() => {}), () => {});
+    return null;
+  }
+
+  const reader = result.stream.getReader();
+  const buffered: C[] = [];
+  let ended = false;
+  for (;;) {
+    const next = await race(reader.read());
+    if (next === "timeout" || (next.value?.type === "error" && isQuotaError(next.value.error))) {
+      reader.cancel().catch(() => {});
+      return null;
+    }
+    if (next.done) {
+      ended = true;
+      break;
+    }
+    buffered.push(next.value);
+    if (next.value.type !== "stream-start") break;
+  }
+  const stream = new ReadableStream<C>({
+    start(controller) {
+      for (const chunk of buffered) controller.enqueue(chunk);
+      if (ended) controller.close();
+    },
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) controller.close();
+      else controller.enqueue(value);
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+  return { ...result, stream };
+}
+
+/**
+ * Modelo del copiloto. En el plan gratuito se observaron dos fallos: 429 por
+ * cuota y llamadas que se quedan sin responder. Cada llamada se intenta con el
+ * principal; si falla así, con el respaldo, y una última vez con el respaldo.
+ * Los intentos intermedios esperan como máximo FIRST_CHUNK_TIMEOUT_MS; el
+ * límite total lo pone la ruta (/api/chat).
  */
 export function getChatModel() {
   const primaryId = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
   const fallbackId = process.env.GEMINI_FALLBACK_MODEL || DEFAULT_GEMINI_FALLBACK_MODEL;
   const fallback = google(fallbackId);
-  const onQuota = (error: unknown) => {
-    if (!isQuotaError(error) || fallbackId === primaryId) throw error;
-    console.warn(`[ai] ${primaryId} sin cuota; usando ${fallbackId}`);
-  };
 
   return wrapLanguageModel({
     model: google(primaryId),
     middleware: {
       specificationVersion: "v4",
       wrapStream: async ({ doStream, params }) => {
-        try {
-          return await doStream();
-        } catch (error) {
-          onQuota(error);
-          return fallback.doStream(params);
+        const attempts = [
+          { id: primaryId, run: doStream },
+          { id: fallbackId, run: () => fallback.doStream(params) },
+          { id: fallbackId, run: () => fallback.doStream(params) },
+        ];
+        for (let i = 0; ; i++) {
+          const { id, run } = attempts[i];
+          const next = attempts[i + 1];
+          try {
+            if (!next) return await run();
+            const result = await awaitFirstChunk(run(), FIRST_CHUNK_TIMEOUT_MS);
+            if (result) return result;
+            console.warn(`[ai] ${id} sin respuesta en ${FIRST_CHUNK_TIMEOUT_MS / 1000} s (o sin cuota); usando ${next.id}`);
+          } catch (error) {
+            if (!next || !isQuotaError(error)) throw error;
+            console.warn(`[ai] ${id} sin cuota; usando ${next.id}`);
+          }
         }
       },
       wrapGenerate: async ({ doGenerate, params }) => {
         try {
           return await doGenerate();
         } catch (error) {
-          onQuota(error);
+          if (!isQuotaError(error) || fallbackId === primaryId) throw error;
+          console.warn(`[ai] ${primaryId} sin cuota; usando ${fallbackId}`);
           return fallback.doGenerate(params);
         }
       },

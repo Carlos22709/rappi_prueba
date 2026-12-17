@@ -2,7 +2,7 @@ import type { UIMessage } from "ai";
 import { beforeAll, describe, expect, it } from "vitest";
 import { deriveTracerState } from "@/components/chatbot/tracer-state";
 import type { Dataset } from "@/types/availability";
-import { buildSystemPrompt, createCopilotTools, isQuotaError, type CopilotTools } from "./ai";
+import { awaitFirstChunk, buildSystemPrompt, createCopilotTools, isQuotaError, type CopilotTools } from "./ai";
 import { readDatasetFromDisk } from "./data";
 import { FiltersSchema } from "./filters";
 
@@ -60,6 +60,47 @@ describe("respaldo por cuota", () => {
     expect(isQuotaError({ statusCode: 429 })).toBe(true);
     expect(isQuotaError(new Error("You exceeded your current quota"))).toBe(true);
     expect(isQuotaError(new Error("model not found"))).toBe(false);
+  });
+
+  type Chunk = { type: string; error?: unknown; delta?: string };
+  const streamOf = (chunks: Chunk[], close = true) =>
+    new ReadableStream<Chunk>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(chunk);
+        if (close) controller.close();
+      },
+    });
+  const readAll = async (stream: ReadableStream<Chunk>) => {
+    const out: Chunk[] = [];
+    const reader = stream.getReader();
+    for (let r = await reader.read(); !r.done; r = await reader.read()) out.push(r.value);
+    return out;
+  };
+
+  it("pasa al respaldo si el modelo acepta la llamada pero no emite nada", async () => {
+    const silent = streamOf([{ type: "stream-start" }], false);
+    expect(await awaitFirstChunk(Promise.resolve({ stream: silent }), 50)).toBeNull();
+  });
+
+  it("pasa al respaldo si la llamada al modelo nunca responde", async () => {
+    const never = new Promise<{ stream: ReadableStream<Chunk> }>(() => {});
+    expect(await awaitFirstChunk(never, 50)).toBeNull();
+  });
+
+  it("pasa al respaldo si el primer fragmento es un error de cuota", async () => {
+    const quota = streamOf([{ type: "stream-start" }, { type: "error", error: { statusCode: 429 } }]);
+    expect(await awaitFirstChunk(Promise.resolve({ stream: quota }), 1000)).toBeNull();
+  });
+
+  it("conserva íntegro el stream cuando el modelo responde", async () => {
+    const chunks = [{ type: "stream-start" }, { type: "text-delta", delta: "Hola" }, { type: "finish" }];
+    const result = await awaitFirstChunk(Promise.resolve({ stream: streamOf(chunks), extra: 1 }), 1000);
+    expect(result?.extra).toBe(1);
+    expect(await readAll(result!.stream)).toEqual(chunks);
+  });
+
+  it("propaga los errores de la llamada (p. ej. 429) para decidir el respaldo", async () => {
+    await expect(awaitFirstChunk(Promise.reject({ statusCode: 429 }), 1000)).rejects.toEqual({ statusCode: 429 });
   });
 });
 
