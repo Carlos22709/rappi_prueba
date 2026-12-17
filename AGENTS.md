@@ -16,6 +16,10 @@ Plataforma de inteligencia operacional sobre la disponibilidad de tiendas de Rap
 - `src/lib/analytics.ts` y `src/lib/filters.ts` son puros: sin React, Next, fs ni IA.
   Solo `src/lib/data.ts` lee disco (solo servidor).
 - Métricas ponderadas por tiempo, nunca por número de registros.
+- Producto: TraceAsk. Nunca afirmar tiendas individuales, disponibilidad absoluta, ventas
+  perdidas ni causas: las anomalías son estimaciones heurísticas, no fallas confirmadas.
+- Identidad: primario #7955D9, acento #A998EC, fondo #F7F7FA, texto #202032; Geist; Lucide.
+- Mascota: `src/components/mascot/TracerMascot.tsx` es la única; no duplicarla.
 - No inventar datos, métricas, decisiones ni resultados de pruebas.
 - No exponer claves: `.env.local` está en `.gitignore`.
 - Trabajar por fases; no adelantar funcionalidades de fases posteriores.
